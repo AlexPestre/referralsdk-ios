@@ -50,6 +50,11 @@ enum JSONBuilder {
         return s
     }
 
+    // getReferralStatus body
+    static func referralStatus(userId: String, programKey: String) -> String {
+        "{\"userId\":\"\(escape(userId))\",\"programKey\":\"\(escape(programKey))\"}"
+    }
+
     // createReferral body
     static func createReferral(referrerId: String, refereeId: String, programId: String, metadata: [String: Any]?, idempotencyKey: String?) -> String {
         var s = "{\"referrerId\":\"\(escape(referrerId))\",\"refereeId\":\"\(escape(refereeId))\",\"programId\":\"\(escape(programId))\""

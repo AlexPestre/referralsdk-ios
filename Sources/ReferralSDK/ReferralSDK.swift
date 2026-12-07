@@ -25,6 +25,12 @@ public final class ReferralSDK: @unchecked Sendable {
     // MARK: - Shared instance
     public static var shared: ReferralSDK?
 
+    /// Nom de l'attribut d'abonné RevenueCat à renseigner avec le `refereeId`
+    /// utilisé lors de `redeemReferralCode`, pour que le webhook RevenueCat
+    /// attribue chaque vente (achat et renouvellement) au bon parrain.
+    /// Exemple : `Purchases.shared.attribution.setAttributes([ReferralSDK.revenueCatReferralAttribute: refereeId])`
+    public static let revenueCatReferralAttribute = "referralUserId"
+
     // MARK: - Configuration
     public struct Configuration: Sendable {
         public let apiKeyPublic: String
@@ -203,6 +209,21 @@ public final class ReferralSDK: @unchecked Sendable {
     ) async throws -> RedeemResponse? {
         guard purchase.shouldCreateReferral else { return nil }
         return try await redeemReferralCode(code: code, refereeId: refereeId, programKey: programKey, deviceId: deviceId)
+    }
+
+    /// Statut de parrainage d'un utilisateur pour un programme.
+    /// Permet d'afficher « Vous avez été parrainé » ou « Vous avez parrainé N amis »
+    /// et de proposer le tarif parrainage.
+    /// - Parameters:
+    ///   - userId: Identifiant opaque de l'utilisateur (le même que referrerId / refereeId)
+    ///   - programKey: Clé publique du programme (prk_...)
+    public func getReferralStatus(
+        userId: String,
+        programKey: String
+    ) async throws -> ReferralStatusResponse {
+        let bodyJSON = JSONBuilder.referralStatus(userId: userId, programKey: programKey)
+        let payload  = buildPayload(bodyJSON: bodyJSON)
+        return try await apiClient.call(function: "getReferralStatus", payload: payload)
     }
 
     /// Crée un parrainage directement (sans code).

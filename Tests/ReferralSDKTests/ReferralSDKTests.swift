@@ -28,6 +28,26 @@ final class ReferralSDKTests: XCTestCase {
         XCTAssertEqual(json, "{\"code\":\"ABC123\",\"refereeId\":\"user_B\",\"deviceId\":\"device_1\",\"programKey\":\"prk_123\"}")
     }
 
+    func testJSONBuilderReferralStatus() {
+        let json = JSONBuilder.referralStatus(userId: "user_A", programKey: "prk_123")
+        XCTAssertEqual(json, "{\"userId\":\"user_A\",\"programKey\":\"prk_123\"}")
+    }
+
+    func testReferralStatusResponseDecoding() throws {
+        let data = Data("""
+        {"userId":"user_A","programKey":"prk_123","programStatus":"active","isReferee":false,
+         "referredAt":null,"refereeCount":2,"earnings":{"pending":5.2,"settled":2,"currency":"EUR"}}
+        """.utf8)
+        let status = try JSONDecoder().decode(ReferralStatusResponse.self, from: data)
+        XCTAssertFalse(status.isReferee)
+        XCTAssertEqual(status.refereeCount, 2)
+        XCTAssertTrue(status.hasReferredFriends)
+        XCTAssertTrue(status.isEligibleForReferralPricing)
+        XCTAssertEqual(status.earnings.pending, 5.2, accuracy: 0.001)
+        XCTAssertEqual(status.earnings.settled, 2, accuracy: 0.001)
+        XCTAssertEqual(status.earnings.currency, "EUR")
+    }
+
     func testJSONBuilderEscaping() {
         let json = JSONBuilder.generateCode(referrerId: "user\"A", programId: "prog\\1", customCode: nil)
         XCTAssertEqual(json, "{\"referrerId\":\"user\\\"A\",\"programId\":\"prog\\\\1\"}")
