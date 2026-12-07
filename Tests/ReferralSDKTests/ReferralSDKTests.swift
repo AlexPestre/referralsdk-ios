@@ -53,7 +53,9 @@ final class ReferralSDKTests: XCTestCase {
         let data = Data("""
         {"userId":"user_A","programKey":"prk_123","programStatus":"active","isReferee":false,
          "referredAt":null,"refereeCount":3,"earnings":{"pending":0.6,"settled":5,"currency":"EUR"},
-         "monthly":[{"month":"2026-12","referees":2,"buyers":1,"sales":2,"earned":0.6,"settled":5},
+         "byProduct":[{"productId":"pack60","sales":1,"earned":0.4},{"productId":"pack20","sales":1,"earned":0.2}],
+         "monthly":[{"month":"2026-12","referees":2,"buyers":1,"sales":2,"earned":0.6,"settled":5,
+                     "products":[{"productId":"pack60","sales":1,"earned":0.4},{"productId":"pack20","sales":1,"earned":0.2}]},
                     {"month":"2026-11","referees":1,"buyers":1,"sales":1,"earned":5,"settled":0}]}
         """.utf8)
         let status = try JSONDecoder().decode(ReferralStatusResponse.self, from: data)
@@ -61,6 +63,9 @@ final class ReferralSDKTests: XCTestCase {
         XCTAssertEqual(status.monthly?.first?.month, "2026-12")
         XCTAssertEqual(status.monthly?.first?.buyers, 1)
         XCTAssertEqual(status.monthly?.first?.settled ?? 0, 5, accuracy: 0.001)
+        XCTAssertEqual(status.monthly?.first?.products?.first?.productId, "pack60")
+        XCTAssertNil(status.monthly?.last?.products)
+        XCTAssertEqual(status.byProduct?.count, 2)
     }
 
     func testJSONBuilderEscaping() {
