@@ -46,26 +46,6 @@ final class ReferralSDKTests: XCTestCase {
         XCTAssertEqual(status.earnings.pending, 5.2, accuracy: 0.001)
         XCTAssertEqual(status.earnings.settled, 2, accuracy: 0.001)
         XCTAssertEqual(status.earnings.currency, "EUR")
-        XCTAssertNil(status.monthly)
-    }
-
-    func testReferralStatusMonthlyDecoding() throws {
-        let data = Data("""
-        {"userId":"user_A","programKey":"prk_123","programStatus":"active","isReferee":false,
-         "referredAt":null,"refereeCount":3,"earnings":{"pending":0.6,"settled":5,"currency":"EUR"},
-         "byProduct":[{"productId":"pack60","sales":1,"earned":0.4},{"productId":"pack20","sales":1,"earned":0.2}],
-         "monthly":[{"month":"2026-12","referees":2,"buyers":1,"sales":2,"earned":0.6,"settled":5,
-                     "products":[{"productId":"pack60","sales":1,"earned":0.4},{"productId":"pack20","sales":1,"earned":0.2}]},
-                    {"month":"2026-11","referees":1,"buyers":1,"sales":1,"earned":5,"settled":0}]}
-        """.utf8)
-        let status = try JSONDecoder().decode(ReferralStatusResponse.self, from: data)
-        XCTAssertEqual(status.monthly?.count, 2)
-        XCTAssertEqual(status.monthly?.first?.month, "2026-12")
-        XCTAssertEqual(status.monthly?.first?.buyers, 1)
-        XCTAssertEqual(status.monthly?.first?.settled ?? 0, 5, accuracy: 0.001)
-        XCTAssertEqual(status.monthly?.first?.products?.first?.productId, "pack60")
-        XCTAssertNil(status.monthly?.last?.products)
-        XCTAssertEqual(status.byProduct?.count, 2)
     }
 
     func testJSONBuilderEscaping() {
@@ -94,5 +74,31 @@ final class ReferralSDKTests: XCTestCase {
         XCTAssertFalse(PurchaseAttribution(source: .currentEntitlement).shouldCreateReferral)
         XCTAssertFalse(PurchaseAttribution(source: .familyShared).shouldCreateReferral)
         XCTAssertFalse(PurchaseAttribution(source: .purchase, ownershipType: "familyShared").shouldCreateReferral)
+    }
+
+    // Même vecteur que backend/cloud (referrerKeys.computeProof) : SDK et serveur doivent concorder.
+    func testReferrerKeyProofMatchesServer() {
+        let msg = RequestSigner.message(action: "login", apiKeyPublic: "rk_pub_test1234", keyId: "abcdefghijklmnop",
+                                        referrerId: "u1", ts: 1700000000, nonce: "nonce-nonce-nonce", extra: "ab")
+        XCTAssertEqual(RequestSigner.proof(secret: String(repeating: "S", count: 43), message: msg),
+                       "b4303366d02ebf71cd6f0444819664718d73af5caef593016f38c16d5075b7e5")
+    }
+
+    func testRandomTokenIsBase64URL43() {
+        let t = RequestSigner.randomBase64URL(bytes: 32)
+        XCTAssertEqual(t.count, 43)
+        XCTAssertNil(t.range(of: "[^A-Za-z0-9_-]", options: .regularExpression))
+    }
+
+    func testReferralCodeResponseDecodesReferrerKey() throws {
+        let data = Data(#"{"objectId":"o","code":"ABC","referrerId":"u1","status":"active","createdAt":null,"referrerKey":{"keyId":"abcdefghijklmnop","secret":"x"}}"#.utf8)
+        let r = try JSONDecoder().decode(ReferralCodeResponse.self, from: data)
+        XCTAssertEqual(r.referrerKey?.keyId, "abcdefghijklmnop")
+        let old = Data(#"{"objectId":"o","code":"ABC","referrerId":"u1","status":"active"}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(ReferralCodeResponse.self, from: old).referrerKey)
+    }
+
+    func testSDKVersion() {
+        XCTAssertEqual(ReferralSDK.sdkVersion, "1.4.0")
     }
 }

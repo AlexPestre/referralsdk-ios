@@ -50,8 +50,9 @@ public final class ReferralSDK: @unchecked Sendable {
         }
     }
 
-    private let config: Configuration
-    private let apiClient: APIClient
+    let config: Configuration
+    let apiClient: APIClient
+    var configuration: Configuration { config }
 
     // MARK: - Init
     private init(config: Configuration) {
@@ -102,8 +103,11 @@ public final class ReferralSDK: @unchecked Sendable {
         customCode: String? = nil
     ) async throws -> ReferralCodeResponse {
         let bodyJSON = JSONBuilder.generateCode(referrerId: referrerId, programId: programId, customCode: customCode)
-        let payload  = buildPayload(bodyJSON: bodyJSON)
-        return try await apiClient.call(function: "generateReferralCode", payload: payload)
+        // deviceIdHash hors signature HMAC : au premier code, le serveur remet la clé de parrain.
+        let payload  = buildPayload(bodyJSON: bodyJSON, extra: ["deviceIdHash": Self.deviceIdHash])
+        let response: ReferralCodeResponse = try await apiClient.call(function: "generateReferralCode", payload: payload)
+        storeReferrerKeyIfAny(response)
+        return response
     }
 
     /// Génère (ou retourne) le code de parrainage d'un utilisateur avec la clé publique du programme.
@@ -117,8 +121,11 @@ public final class ReferralSDK: @unchecked Sendable {
         customCode: String? = nil
     ) async throws -> ReferralCodeResponse {
         let bodyJSON = JSONBuilder.generateCode(referrerId: referrerId, programKey: programKey, customCode: customCode)
-        let payload  = buildPayload(bodyJSON: bodyJSON)
-        return try await apiClient.call(function: "generateReferralCode", payload: payload)
+        // deviceIdHash hors signature HMAC : au premier code, le serveur remet la clé de parrain.
+        let payload  = buildPayload(bodyJSON: bodyJSON, extra: ["deviceIdHash": Self.deviceIdHash])
+        let response: ReferralCodeResponse = try await apiClient.call(function: "generateReferralCode", payload: payload)
+        storeReferrerKeyIfAny(response)
+        return response
     }
 
     /// Valide un code de parrainage saisi par un nouvel utilisateur.
